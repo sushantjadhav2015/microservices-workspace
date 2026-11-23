@@ -1,0 +1,7 @@
+CREATE TABLE orders (
+  id UUID PRIMARY KEY,
+  customer VARCHAR(120) NOT NULL CHECK (CHAR_LENGTH(TRIM(customer)) > 0),
+  description VARCHAR(240) NOT NULL CHECK (CHAR_LENGTH(TRIM(description)) > 0),
+  quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 10000),
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL
+);

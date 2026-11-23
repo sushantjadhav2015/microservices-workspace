@@ -1,0 +1,7 @@
+{
+  "/api/catalog/**": { "target": "http://localhost:8081", "secure": false },
+  "/api/orders/**": { "target": "http://localhost:8082", "secure": false },
+  "/api/orders": { "target": "http://localhost:8082", "secure": false },
+  "/remotes/catalog/**": { "target": "http://localhost:4201", "secure": false, "pathRewrite": { "^/remotes/catalog": "" } },
+  "/remotes/orders/**": { "target": "http://localhost:4202", "secure": false, "pathRewrite": { "^/remotes/orders": "" } }
+}

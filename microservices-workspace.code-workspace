@@ -1,0 +1,10 @@
+{
+  "folders": [{ "path": "." }],
+  "settings": {
+    "files.exclude": { "**/node_modules": true, "**/target": true, "**/.angular": true },
+    "editor.tabSize": 2
+  },
+  "extensions": {
+    "recommendations": ["vscjava.vscode-java-pack", "vmware.vscode-boot-dev-pack", "angular.ng-template", "ms-azuretools.vscode-docker"]
+  }
+}

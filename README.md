@@ -5,6 +5,7 @@ An extensible local-development starter with Java microservices, Angular micro-f
 | Layer | Stack |
 | --- | --- |
 | Backend | Java 25 LTS, Spring Boot 4.2.0, Maven |
+| Persistence | Spring Data JPA, Hibernate ORM, Flyway migrations |
 | Frontend | Angular 21 LTS, Native Federation 21.2.6, TypeScript |
 | Database | PostgreSQL 17, one instance/database per service |
 | Routing | Nginx gateway, same-origin API and remote paths |
@@ -22,22 +23,33 @@ code microservices-workspace.code-workspace
 
 The workspace recommends the Java, Spring Boot, Angular, and Docker extensions. Opening it allows VS Code to import the Maven projects.
 
+The Angular apps inherit shared TypeScript options and are built independently by Angular CLI, rather than TypeScript project references. Their source roots include `frontend/projects` so shared source files can be imported without `rootDir` errors.
+
 ## Run Everything With Docker
 
 Prerequisites: Docker Engine with a working daemon and Docker Compose v2 or newer. No local Java, Maven, or Node installation is required for this path.
 
+**Start the entire project with one command** from the workspace root:
+
 ```sh
-docker compose config --quiet
+cd /home/sushant/projects/microservices-workspace
 docker compose up --build -d --wait
 ```
+
+This automatically builds and starts both backend services, both PostgreSQL databases, the frontend shell, both frontend remotes, and the Nginx gateway. You do not need to run the separate Maven or npm startup commands below.
 
 Open **http://localhost:8080**. The first build downloads dependencies and builds five application images. To reduce resource usage, prefix the startup command with `COMPOSE_PARALLEL_LIMIT=2`.
 
 The default credentials are development-only. Optional overrides are listed in `.env.example`; Compose reads a local `.env` automatically. Database password changes do not update users inside existing PostgreSQL volumes; change database credentials explicitly when retaining data.
 
 ```sh
+# Check all services
 docker compose ps
+
+# Follow backend and gateway logs (Ctrl+C stops following, not the services)
 docker compose logs -f catalog-service orders-service gateway
+
+# Stop everything while retaining database data
 docker compose down
 ```
 
@@ -77,22 +89,44 @@ The shell loads the remotes using `projects/shell/public/federation.manifest.jso
 
 Each backend owns its database, credentials, migrations, and executable JAR. There are no shared tables or cross-service database joins. Compose service names provide local service discovery, so a registry is not needed for this starter.
 
+Both services use JPA entities and Spring Data `JpaRepository` interfaces backed by Hibernate. Hibernate generates persistence SQL; Flyway remains the schema owner, with `spring.jpa.hibernate.ddl-auto=validate` checking mappings at startup and `spring.jpa.open-in-view=false` keeping persistence outside response rendering. Existing tables and API response fields are unchanged. Product creation timestamps still use the database default; order creation timestamps are assigned in UTC by the application.
+
 The examples intentionally remain independent: orders contain a customer, description, and quantity, not a catalog-backed checkout. Add API contracts or events when introducing cross-service workflows; do not connect one service directly to another service's database.
 
 ## Local Development With PostgreSQL
 
 Prerequisites: Java 25, Maven 3.9+, Node 24, and working Docker access for databases.
 
+Run all commands from the workspace root. Install frontend dependencies once (and again when the lockfile changes), then start the databases:
+
 ```sh
-docker compose up -d catalog-db orders-db
+cd /home/sushant/projects/microservices-workspace
 npm --prefix frontend ci
+docker compose up -d --wait catalog-db orders-db
 ```
 
-Run each command in a separate terminal from the workspace root:
+Open **three separate terminals**. In each terminal, change to the workspace root first. Each start command stays running until you press `Ctrl+C`.
+
+**Terminal 1 - catalog backend (port 8081):**
 
 ```sh
+cd /home/sushant/projects/microservices-workspace
 mvn -f backend/catalog-service/pom.xml spring-boot:run
+```
+
+**Terminal 2 - orders backend (port 8082):**
+
+```sh
+cd /home/sushant/projects/microservices-workspace
 mvn -f backend/orders-service/pom.xml spring-boot:run
+```
+
+Both backend terminals must use Java 25. If using this machine's local JDK, run `export JAVA_HOME="$PWD/.tools/jdk-25"` after `cd` and before the Maven command in **each** backend terminal. Otherwise, set `JAVA_HOME` to your installed Java 25 JDK.
+
+**Terminal 3 - frontend (shell and both remotes):**
+
+```sh
+cd /home/sushant/projects/microservices-workspace
 npm --prefix frontend start
 ```
 
@@ -110,17 +144,34 @@ Open **http://localhost:4200**. The remotes also run independently at ports 4201
 
 For custom credentials or ports, set `DB_URL`, `DB_USER`, `DB_PASSWORD`, and `SERVER_PORT` per service and adjust the frontend proxy. Host-run Java processes do not automatically read Compose's `.env` file.
 
-### Temporary Preview Without Docker
-
-The generated production JARs do not include H2. Maven's `test-run` goal can use H2 from the test classpath for a temporary preview:
+To stop local development, press `Ctrl+C` in all three terminals. Stop the databases without removing their data:
 
 ```sh
+docker compose stop catalog-db orders-db
+```
+
+### Temporary Preview Without Docker
+
+Use this instead of the PostgreSQL backend commands if Docker is unavailable. Java 25, Maven, Node 24, and installed frontend dependencies are still required. The generated production JARs do not include H2. Maven's `test-run` goal can use H2 from the test classpath for a temporary preview.
+
+From the workspace root, run each command in its own terminal (set `JAVA_HOME` in both backend terminals as described above):
+
+```sh
+# Terminal 1 - catalog backend
 make preview-catalog
+```
+
+```sh
+# Terminal 2 - orders backend
 make preview-orders
+```
+
+```sh
+# Terminal 3 - all frontend apps
 make frontend-dev
 ```
 
-Run these in separate terminals. Data is lost when the backend processes stop. This is a testing fallback, not PostgreSQL and not production storage.
+Open **http://localhost:4200**. Stop each terminal with `Ctrl+C`. Data is lost when the backend processes stop. This is a testing fallback, not PostgreSQL and not production storage.
 
 On the original machine, a local JDK was installed in `.tools/jdk-25` without changing system Java. From the workspace root, use `export JAVA_HOME="$PWD/.tools/jdk-25"` before Maven commands. That ignored directory is not part of source control; other machines need their own Java 25 installation.
 
@@ -155,7 +206,7 @@ npm run test:e2e
 
 The default browser test URL is `http://localhost:4200`. For Docker use `BASE_URL=http://localhost:8080 npm run test:e2e`. An installed Chrome can be used with `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`.
 
-API tests default to isolated in-memory H2 databases and apply the real migration files. To run a service's API tests on PostgreSQL, supply a **disposable test database**:
+API tests default to isolated in-memory H2 databases and apply the real migration files. They check Hibernate mappings, existing-row reads, response fields, validation, and newest-first sorting, including UUID tie-breaking. HTTP persistence tests start each service on a random loopback port and exercise create/read/list and health endpoints. To run a service's API tests on PostgreSQL, supply a **disposable test database**:
 
 ```sh
 TEST_DB_URL=jdbc:postgresql://localhost:5433/catalog_test \

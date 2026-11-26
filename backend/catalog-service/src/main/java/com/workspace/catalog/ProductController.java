@@ -31,7 +31,7 @@ public class ProductController {
 
   @GetMapping
   public List<Product> list() {
-    return products.findAll();
+    return products.findAllByOrderByCreatedAtDescIdDesc();
   }
 
   @GetMapping("/{id}")
@@ -41,8 +41,8 @@ public class ProductController {
 
   @PostMapping
   public ResponseEntity<Product> create(@Valid @RequestBody CreateProduct request) {
-    Product product = products.create(request.name(), request.price());
-    return ResponseEntity.created(URI.create("/api/catalog/products/" + product.id())).body(product);
+    Product product = products.save(new Product(request.name(), request.price()));
+    return ResponseEntity.created(URI.create("/api/catalog/products/" + product.getId())).body(product);
   }
 
   public record CreateProduct(

@@ -1,6 +1,10 @@
 spring:
   application:
     name: catalog-service
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/catalog}
     username: ${DB_USER:catalog}

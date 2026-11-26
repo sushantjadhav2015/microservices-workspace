@@ -30,7 +30,7 @@ public class OrderController {
 
   @GetMapping
   public List<Order> list() {
-    return orders.findAll();
+    return orders.findAllByOrderByCreatedAtDescIdDesc();
   }
 
   @GetMapping("/{id}")
@@ -40,8 +40,8 @@ public class OrderController {
 
   @PostMapping
   public ResponseEntity<Order> create(@Valid @RequestBody CreateOrder request) {
-    Order order = orders.create(request.customer(), request.description(), request.quantity());
-    return ResponseEntity.created(URI.create("/api/orders/" + order.id())).body(order);
+    Order order = orders.save(new Order(request.customer(), request.description(), request.quantity()));
+    return ResponseEntity.created(URI.create("/api/orders/" + order.getId())).body(order);
   }
 
   public record CreateOrder(
